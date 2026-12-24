@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Geology Map</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Geology Map">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<style>
+:root{--ink:#1d2124;--soft:#5b646b;--line:#dfe3e6;--on:#8a3b12;--shadow:0 1px 5px #0004;--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;color:var(--ink)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #1a73e8;outline-offset:2px}
+[hidden]{display:none!important}
+#map{position:absolute;inset:0;background:#e8eaec;z-index:0}
+#search{position:absolute;z-index:5;top:calc(10px + var(--t));left:12px;right:12px;max-width:520px;margin:auto;display:flex;background:#fff;border-radius:26px;box-shadow:var(--shadow)}
+#search input{flex:1;min-width:0;height:50px;border:0;background:none;padding:0 8px 0 20px;outline-offset:-3px;border-radius:26px}
+#search button{width:50px;border:0;background:none;display:grid;place-items:center}
+#results{position:absolute;z-index:6;top:calc(66px + var(--t));left:12px;right:12px;max-width:520px;margin:auto;background:#fff;border-radius:14px;box-shadow:var(--shadow);overflow:auto;max-height:45vh}
+#results button,#results p{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 18px;margin:0;font-size:15px}
+#note{position:absolute;z-index:4;top:calc(70px + var(--t));left:50%;transform:translateX(-50%);background:#1d2124e6;color:#fff;font-size:14px;padding:7px 14px;border-radius:16px;width:max-content;max-width:calc(100% - 32px);text-align:center}
+#dock{position:absolute;z-index:4;left:12px;right:12px;bottom:calc(26px + var(--b));max-width:520px;margin:auto}
+#fabs{display:flex;flex-direction:column;gap:10px;align-items:flex-end;margin-bottom:12px}
+.fab{width:50px;height:50px;border-radius:50%;border:0;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center}
+.fab.on{color:#1a73e8}
+#bar{background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:10px}
+#power{width:100%;height:50px;border-radius:12px;border:0;background:#eceff1;font-weight:650;display:flex;align-items:center;justify-content:center;gap:10px}
+#power[aria-pressed=true]{background:var(--on);color:#fff}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#eceff1;border-radius:12px;padding:4px;margin-top:10px}
+#modes button{border:0;background:none;height:42px;border-radius:9px;font-size:15px}
+#modes button[aria-pressed=true]{background:#fff;font-weight:650;box-shadow:0 1px 3px #0003}
+#fade{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--soft);padding:8px 4px 0}
+#fade input{flex:1;height:32px;accent-color:var(--on)}
+.sheet{position:absolute;z-index:10;left:0;right:0;bottom:0;max-width:560px;margin:auto;max-height:66vh;overflow:auto;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -2px 14px #0004;padding:16px 18px calc(20px + var(--b));overscroll-behavior:contain}
+.sheet h2{font-size:19px;margin:0 50px 4px 0}
+.sheet h3{font-size:14px;color:var(--soft);margin:18px 0 2px;font-weight:600}
+.sheet h4{font-size:17px;margin:0;display:flex;gap:9px;align-items:baseline}
+.sheet p{margin:4px 0;font-size:15px}
+.sheet .src{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.sw{flex:none;width:15px;height:15px;border-radius:4px;border:1px solid #0005;transform:translateY(2px)}
+.x{position:sticky;float:right;top:0;width:44px;height:44px;margin:-8px -8px 0 0;border:0;background:#fff;border-radius:50%;font-size:26px;line-height:1}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.links a,.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #c5ccd1;background:#fff;color:#1558b0;text-decoration:none;font-size:15px}
+#key{width:100%;height:46px;border:1px solid #aab3b9;border-radius:10px;padding:0 12px;margin:8px 0}
+#glogo{position:absolute;z-index:3;left:12px;bottom:calc(4px + var(--b));font:500 15px/18px Roboto,Arial,sans-serif;color:#3c4043;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
+.leaflet-control-attribution{font-size:10px;max-width:72vw;padding-bottom:var(--b)!important}
+.geo-pane.mul{mix-blend-mode:multiply}
+.me{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 5px #0007}
+@media(max-height:560px){#fabs{flex-direction:row;justify-content:flex-end}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<form id="search" role="search">
+  <input id="q" type="search" placeholder="Search a town or address" aria-label="Search a town or address" autocomplete="off" enterkeyhint="search">
+  <button aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+</form>
+<div id="results" hidden></div>
+<div id="note" role="status" hidden></div>
+
+<div id="dock">
+  <div id="fabs">
+    <button class="fab" id="gear" aria-label="Map settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+    <button class="fab" id="loc" aria-label="Go to my location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M12 1.5v4m0 13v4M1.5 12h4m13 0h4"/></svg></button>
+  </div>
+  <div id="bar">
+    <button id="power" aria-pressed="false"></button>
+    <div id="opts">
+      <div id="modes" role="group" aria-label="Geologic map type">
+        <button data-m="surficial">Surficial</button><button data-m="bedrock">Bedrock</button><button data-m="detail">Detailed mix</button>
+      </div>
+      <label id="fade">Strength<input id="op" type="range" min="15" max="100" step="5"></label>
+    </div>
+  </div>
+</div>
+<div id="glogo" aria-label="Google Maps" hidden>Google Maps</div>
+
+<section class="sheet" id="info" aria-label="Geology at this spot" hidden><button class="x" aria-label="Close">×</button><div id="body"></div></section>
+<section class="sheet" id="settings" aria-label="Map settings" hidden>
+  <button class="x" aria-label="Close">×</button>
+  <h2>Street map</h2>
+  <p id="basestate"></p>
+  <p>To use Google's own roads, town names and labels, paste a Google Maps Platform key that has the Map Tiles API turned on. The key is saved only in this browser and is sent only to Google.</p>
+  <input id="key" type="text" placeholder="Google API key" aria-label="Google API key" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="links" style="margin-top:4px"><button class="btn" id="savekey">Use Google map</button><button class="btn" id="dropkey">Use OpenStreetMap</button></div>
+  <h3>About the geology</h3>
+  <p><b>Surficial</b> and <b>Bedrock</b> come from the USGS Cooperative National Geologic Map. Where USGS shows only one type, the app fills in the other and marks it with diagonal lines.</p>
+  <p><b>Detailed mix</b> is Macrostrat, which shows the most detailed map it holds for each area. That can be bedrock or surficial.</p>
+  <p>These are regional maps. Don't use them for building, wells or hazard decisions.</p>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem('geo.' + k)) ?? d } catch { return d } },
+  set(k, v){ try { localStorage.setItem('geo.' + k, JSON.stringify(v)) } catch {} }
+};
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e };
+
+/* ---------- USGS services (layer/table numbers differ between the two) ---------- */
+const ROOT = 'https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/';
+const USGS = {
+  surficial: { url: ROOT + 'National_Quaternary_v2/FeatureServer/', poly: 5, src: 6, units: 7, srcUnits: 10, colors: 11,
+               gap: u => !u || u === 'Ru' || u === 'Rim' || u === 'unmapped' },     // "older rock, undivided"
+  bedrock:   { url: ROOT + 'National_PreQuaternary_v2/FeatureServer/', poly: 6, src: 7, units: 8, srcUnits: 11, colors: 12,
+               gap: u => !u || /^Q/.test(u) || u === 'unmapped' }                    // "young deposits, undivided"
+};
+const other = k => k === 'surficial' ? 'bedrock' : 'surficial';
+const FAULTS = 1, MIN_USGS_ZOOM = 9;
+
+async function getJSON(url, signal, tries = 2){
+  for (let i = 0; ; i++){
+    try {
+      const r = await fetch(url, { signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (j.error) throw new Error(j.error.message || 'Service error');
+      return j;
+    } catch (e) {
+      if (e.name === 'AbortError' || i >= tries - 1) throw e;
+      await new Promise(r => setTimeout(r, 700));
+    }
+  }
+}
+const query = (base, layer, params, signal) =>
+  getJSON(base + layer + '/query?' + new URLSearchParams({ f: 'geojson', outFields: '*', ...params }), signal);
+
+/* USGS colour number -> rgb */
+let colorJob;
+function colors(){
+  return colorJob ||= (async () => {
+    const saved = store.get('colors');
+    if (saved) return saved;
+    const j = await query(USGS.surficial.url, USGS.surficial.colors, { where: "SymbolClass='fill'", outFields: 'Symbol,RGBA' });
+    const m = {};
+    for (const { properties: p } of j.features) if (p.RGBA) m[p.Symbol] = 'rgb(' + p.RGBA.split(',').slice(0, 3).map(Number).join() + ')';
+    store.set('colors', m);
+    return m;
+  })().catch(e => { colorJob = null; throw e });
+}
+
+/* ---------- features for one map tile, kept so switching is instant ---------- */
+const SIZE = 512, cache = new Map();
+const lngAt = (px, w) => px / w * 360 - 180;
+const latAt = (py, w) => Math.atan(Math.sinh(Math.PI * (1 - 2 * py / w))) * 180 / Math.PI;
+async function tileFeatures(base, layer, c, fields, signal){
+  const id = [base, layer, c.z, c.x, c.y].join();
+  if (cache.has(id)){ const v = cache.get(id); cache.delete(id); cache.set(id, v); return v }
+  const w = 256 * 2 ** c.z, x = c.x * SIZE, y = c.y * SIZE;
+  const params = {
+    where: '1=1', geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, spatialRel: 'esriSpatialRelIntersects',
+    geometry: [lngAt(x - 2, w), latAt(y + SIZE + 2, w), lngAt(x + SIZE + 2, w), latAt(y - 2, w)].map(n => n.toFixed(6)).join(),
+    outFields: fields, orderByFields: 'OBJECTID', geometryPrecision: 5, maxAllowableOffset: (180 / w).toFixed(7), resultRecordCount: 2000
+  };
+  const out = [];
+  for (let page = 0; page < 6; page++){
+    const j = await query(base, layer, { ...params, resultOffset: page * 2000 }, signal);
+    out.push(...j.features);
+    if (!(j.exceededTransferLimit || j.properties?.exceededTransferLimit)) break;
+  }
+  cache.set(id, out);
+  if (cache.size > 160) cache.delete(cache.keys().next().value);
+  return out;
+}
+
+function trace(ctx, geom, w, ox, oy){
+  if (!geom) return;
+  const parts = geom.type === 'Polygon' || geom.type === 'MultiLineString' ? geom.coordinates
+              : geom.type === 'MultiPolygon' ? geom.coordinates.flat() : [geom.coordinates];
+  ctx.beginPath();
+  for (const ring of parts) ring.forEach(([lng, lat], i) => {
+    const s = Math.sin(lat * Math.PI / 180);
+    const px = (lng + 180) / 360 * w - ox, py = (.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * w - oy;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  });
+}
+let hatch;
+function hatchFill(ctx){
+  if (!hatch){
+    hatch = document.createElement('canvas'); hatch.width = hatch.height = 12;
+    const h = hatch.getContext('2d'); h.strokeStyle = 'rgba(0,0,0,.42)'; h.lineWidth = 1.3;
+    h.beginPath(); h.moveTo(-3, 9); h.lineTo(9, -3); h.moveTo(3, 15); h.lineTo(15, 3); h.stroke();
+  }
+  return ctx.createPattern(hatch, 'repeat');
+}
+
+const UsgsLayer = L.GridLayer.extend({
+  options: { tileSize: SIZE, minZoom: MIN_USGS_ZOOM, maxZoom: 20, maxNativeZoom: 15, pane: 'geo', updateWhenZooming: false, keepBuffer: 1,
+             attribution: 'Geology: <a href="https://ngmdb.usgs.gov/nationalgeology/">USGS Cooperative National Geologic Map</a>' },
+  initialize(kind){ L.setOptions(this, {}); this.kind = kind },
+  createTile(c, done){
+    const cv = document.createElement('canvas'), dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = cv.height = SIZE * dpr;
+    cv.job = new AbortController();
+    this.draw(cv, c, dpr).then(() => done(null, cv), e => done(e, cv));
+    return cv;
+  },
+  async draw(cv, c, dpr){
+    const main = USGS[this.kind], alt = USGS[other(this.kind)], sig = cv.job.signal, f = 'OBJECTID,MapUnit,Symbol';
+    const [pal, polys, faults] = await Promise.all([
+      colors(), tileFeatures(main.url, main.poly, c, f, sig),
+      tileFeatures(USGS.bedrock.url, FAULTS, c, 'OBJECTID,IsConcealed', sig).catch(e => { if (e.name === 'AbortError') throw e; return [] })
+    ]);
+    const isGap = p => main.gap(p.properties.MapUnit);
+    const fill = polys.some(isGap) ? await tileFeatures(alt.url, alt.poly, c, f, sig) : [];
+    const ctx = cv.getContext('2d'), w = 256 * 2 ** c.z, ox = c.x * SIZE, oy = c.y * SIZE;
+    ctx.scale(dpr, dpr); ctx.lineJoin = 'round';
+    const paint = (list, hatched) => {
+      for (const p of list){
+        trace(ctx, p.geometry, w, ox, oy);
+        ctx.fillStyle = pal[p.properties.Symbol] || '#d6d6d6'; ctx.fill('evenodd');
+        if (hatched){ ctx.fillStyle = hatchFill(ctx); ctx.fill('evenodd') }
+        ctx.strokeStyle = 'rgba(40,40,40,.55)'; ctx.lineWidth = .7; ctx.stroke();
+      }
+    };
+    const dry = p => p.properties.MapUnit !== 'water';
+    paint(fill.filter(p => dry(p) && !alt.gap(p.properties.MapUnit)), true);
+    paint(polys.filter(p => !isGap(p)), false);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
+    for (const p of faults){
+      ctx.setLineDash(p.properties.IsConcealed === 'y' ? [2, 4] : []);
+      trace(ctx, p.geometry, w, ox, oy); ctx.stroke();
+    }
+  }
+});
+
+/* ---------- map ---------- */
+const start = store.get('view', { c: [39.5, -98.5], z: 4 });
+const map = L.map('map', { zoomControl: false, minZoom: 3, maxZoom: 19 }).setView(start.c, start.z);
+map.attributionControl.setPrefix(false);
+map.createPane('geo').classList.add('geo-pane');
+map.getPane('geo').style.zIndex = 300;
+map.createPane('labels').style.zIndex = 350;
+map.getPane('labels').style.pointerEvents = 'none';
+L.control.scale({ position: 'bottomleft' }).addTo(map).getContainer().style.display = 'none';
+
+const layers = {
+  surficial: new UsgsLayer('surficial'),
+  bedrock: new UsgsLayer('bedrock'),
+  detail: L.tileLayer('https://tiles.macrostrat.org/carto/{z}/{x}/{y}.png', { pane: 'geo', maxZoom: 20, maxNativeZoom: 14,
+    attribution: 'Geology: <a href="https://macrostrat.org">Macrostrat</a> and its map sources (CC BY 4.0)' })
+};
+let on = store.get('on', true), mode = store.get('mode', 'surficial'), opacity = store.get('op', 65), google = null;
+if (!layers[mode]) mode = 'surficial';
+
+let loading = false, failed = false;
+for (const l of Object.values(layers)){
+  l.on('loading', () => { loading = true; failed = false; note() });
+  l.on('load', () => { loading = false; note() });
+  l.on('tileerror', e => { if (e.error?.name !== 'AbortError'){ failed = true; note() } });
+  l.on('tileunload', e => e.tile.job?.abort());
+}
+let flash = '', flashTimer;
+function say(text, ms = 5000){ flash = text; clearTimeout(flashTimer); flashTimer = setTimeout(() => { flash = ''; note() }, ms); note() }
+function note(){
+  const far = on && mode !== 'detail' && map.getZoom() < MIN_USGS_ZOOM;
+  const t = flash || (!on ? '' : failed && !loading ? "Some geology didn't load. Move the map to retry." :
+            far ? `Overview map. Zoom in to see ${mode} only.` : loading ? 'Loading geology…' : '');
+  $('note').textContent = t; $('note').hidden = !t;
+}
+function refresh(){
+  const want = !on ? null : mode !== 'detail' && map.getZoom() < MIN_USGS_ZOOM ? layers.detail : layers[mode];
+  for (const l of Object.values(layers)) if (l !== want && map.hasLayer(l)) map.removeLayer(l);
+  if (want && !map.hasLayer(want)){ loading = failed = false; want.addTo(map) }
+  if (!want) loading = failed = false;
+  const pane = map.getPane('geo');
+  pane.style.opacity = opacity / 100; pane.classList.toggle('mul', !google);
+  if (google) on ? google.labels.addTo(map) : google.labels.remove();
+  $('power').setAttribute('aria-pressed', on); $('power').textContent = on ? 'Geology is on' : 'Show geology';
+  $('opts').hidden = !on; $('op').value = opacity;
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
+  store.set('on', on); store.set('mode', mode); store.set('op', opacity);
+  note();
+}
+$('power').onclick = () => { on = !on; refresh() };
+$('modes').onclick = e => { const m = e.target.dataset.m; if (m){ mode = m; refresh() } };
+$('op').oninput = e => { opacity = +e.target.value; map.getPane('geo').style.opacity = opacity / 100; store.set('op', opacity) };
+map.on('zoomend', refresh);
+map.on('moveend', () => { const c = map.getCenter(); store.set('view', { c: [c.lat, c.lng], z: map.getZoom() }); googleCredit() });
+
+/* ---------- street map: OpenStreetMap, or Google with the user's own key ---------- */
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+async function session(key, body){
+  const r = await fetch('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language: 'en-US', region: 'US', scale: 'scaleFactor2x', highDpi: true, ...body }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error?.message || 'Google refused the key');
+  return j.session;
+}
+async function useGoogle(key){
+  const [road, label] = await Promise.all([
+    session(key, { mapType: 'roadmap' }),
+    session(key, { mapType: 'satellite', layerTypes: ['layerRoadmap'], overlay: true })
+  ]);
+  const url = s => `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(s)}&key=${encodeURIComponent(key)}`;
+  useOSM(false);
+  google = { key, road, credit: '', base: L.tileLayer(url(road), { maxZoom: 20 }), labels: L.tileLayer(url(label), { maxZoom: 20, pane: 'labels' }) };
+  osm.remove(); google.base.addTo(map); $('glogo').hidden = false;
+  $('basestate').textContent = 'Now showing: Google Maps';
+  refresh(); googleCredit();
+}
+function useOSM(show = true){
+  if (google){ google.base.remove(); google.labels.remove(); if (google.credit) map.attributionControl.removeAttribution(google.credit); google = null }
+  $('glogo').hidden = true;
+  if (show){ osm.addTo(map); $('basestate').textContent = 'Now showing: OpenStreetMap'; refresh() }
+}
+async function googleCredit(){
+  const g = google; if (!g) return;
+  let text = 'Map data ©Google';
+  try {
+    const b = map.getBounds();
+    const r = await fetch('https://tile.googleapis.com/tile/v1/viewport?' + new URLSearchParams({ session: g.road, key: g.key, zoom: map.getZoom(),
+      north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() }));
+    if (r.ok) text = (await r.json()).copyright || text;
+  } catch {}
+  if (g !== google) return;
+  const safe = el('i', text).innerHTML;
+  if (g.credit) map.attributionControl.removeAttribution(g.credit);
+  map.attributionControl.addAttribution(g.credit = safe);
+}
+$('savekey').onclick = async () => {
+  const k = $('key').value.trim(); if (!k) return $('key').focus();
+  $('basestate').textContent = 'Checking the key…';
+  try { await useGoogle(k); store.set('gkey', k); $('settings').hidden = true }
+  catch (e) { if (!google && !map.hasLayer(osm)) useOSM(); $('basestate').textContent = "Google didn't accept that: " + e.message }
+};
+$('dropkey').onclick = () => { store.set('gkey', null); $('key').value = ''; useOSM(); $('settings').hidden = true };
+$('gear').onclick = () => { $('info').hidden = true; $('settings').hidden = false };
+document.querySelectorAll('.x').forEach(b => b.onclick = () => { b.parentNode.hidden = true; pin?.remove() });
+
+/* ---------- my location ---------- */
+let me, ring, follow = false, watching = false;
+function locate(){
+  follow = true; $('loc').classList.add('on');
+  if (me) map.setView(me.getLatLng(), Math.max(map.getZoom(), 13));
+  if (!watching){ watching = true; map.locate({ watch: true, enableHighAccuracy: true, maximumAge: 10000 }) }
+}
+map.on('locationfound', e => {
+  if (!me){
+    me = L.marker(e.latlng, { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [20, 20] }), interactive: false, keyboard: false }).addTo(map);
+    ring = L.circle(e.latlng, { radius: e.accuracy, weight: 1, color: '#1a73e8', fillOpacity: .1, interactive: false }).addTo(map);
+    if (follow) map.setView(e.latlng, Math.max(map.getZoom(), 13));
+  } else if (follow) map.panTo(e.latlng);
+  me.setLatLng(e.latlng); ring.setLatLng(e.latlng).setRadius(e.accuracy);
+});
+map.on('locationerror', e => {
+  if (me && e.code !== 1) return;
+  map.stopLocate(); watching = follow = false; $('loc').classList.remove('on');
+  say(e.code === 1 ? 'Location is blocked. Allow it for this site in your phone settings.' : "Couldn't find your location.");
+});
+map.on('dragstart', () => { follow = false; $('loc').classList.remove('on') });
+$('loc').onclick = locate;
+
+/* ---------- search ---------- */
+$('search').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('q').value.trim(), box = $('results'); if (!q) return;
+  $('q').blur(); box.hidden = false; box.replaceChildren(el('p', 'Searching…'));
+  try {
+    const list = await getJSON('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'us', limit: 5 }), undefined, 1);
+    box.replaceChildren(...(list.length ? list.map(r => {
+      const b = el('button', r.display_name);
+      b.onclick = () => {
+        box.hidden = true; follow = false; $('loc').classList.remove('on');
+        const [s, n, w, ea] = r.boundingbox.map(Number); map.fitBounds([[s, w], [n, ea]], { maxZoom: 15 });
+      };
+      return b;
+    }) : [el('p', 'No match in the US.')]));
+  } catch { box.replaceChildren(el('p', "Search didn't work. Check your connection.")) }
+};
+$('q').oninput = () => { if (!$('q').value) $('results').hidden = true };
+
+/* ---------- tap the map: what's here ---------- */
+const sql = s => "'" + String(s).replace(/'/g, "''") + "'";
+async function unitAt(kind, ll, signal){
+  const s = USGS[kind];
+  const hit = (await query(s.url, s.poly, { geometry: ll.lng.toFixed(6) + ',' + ll.lat.toFixed(6), geometryType: 'esriGeometryPoint', inSR: 4326,
+    spatialRel: 'esriSpatialRelIntersects', returnGeometry: false, outFields: 'MapUnit,Symbol,Source_MapUnit,MapSourceID' }, signal)).features[0]?.properties;
+  if (!hit || s.gap(hit.MapUnit)) return null;
+  const [pal, nat, loc, src] = await Promise.all([ colors(),
+    query(s.url, s.units, { where: 'MapUnit=' + sql(hit.MapUnit), outFields: 'Name,Age,Description' }, signal),
+    hit.Source_MapUnit ? query(s.url, s.srcUnits, { where: 'Source_MapUnit=' + sql(hit.Source_MapUnit), outFields: 'Name,Age,Description' }, signal) : { features: [] },
+    hit.MapSourceID ? query(s.url, s.src, { where: 'DataSources_ID=' + sql(hit.MapSourceID), outFields: 'Source,URL' }, signal) : { features: [] } ]);
+  const n = nat.features[0]?.properties || {}, l = loc.features[0]?.properties || {}, r = src.features[0]?.properties || {};
+  return { name: l.Name || n.Name || hit.MapUnit, age: l.Age || n.Age, text: l.Description || n.Description, color: pal[hit.Symbol], source: r.Source, url: r.URL };
+}
+async function macroAt(ll, signal){
+  const j = await getJSON(`https://macrostrat.org/api/v2/geologic_units/map?lat=${ll.lat.toFixed(5)}&lng=${ll.lng.toFixed(5)}&response=long`, signal);
+  const rank = ['large', 'medium', 'small', 'tiny'], d = [...j.success.data].sort((a, b) => rank.indexOf(a.scale) - rank.indexOf(b.scale))[0];
+  if (!d) return null;
+  const a = [d.b_int_name, d.t_int_name].filter(Boolean);
+  return { name: d.name || d.strat_name || d.lith, age: [...new Set(a)].join(' to '), text: d.descrip || d.lith, color: d.color, source: j.success.refs?.[d.source_id] };
+}
+function card(box, u, none){
+  box.replaceChildren();
+  if (!u) return box.append(el('p', none));
+  const h = el('h4'), sw = el('span', null, 'sw'); sw.style.background = u.color || '#ddd'; h.append(sw, el('span', u.name)); box.append(h);
+  if (u.age) box.append(el('p', u.age));
+  if (u.text) box.append(el('p', u.text.length > 420 ? u.text.slice(0, 420).replace(/\s\S*$/, '') + '…' : u.text));
+  if (u.source){
+    const scale = u.source.match(/1:\s?[\d,]{5,}/), p = el('p', (scale ? `Scale ${scale[0]}. ` : '') + 'Source: ', 'src');
+    const link = /^https?:\/\//i.test(u.url || '') ? Object.assign(el('a', u.source), { href: u.url, target: '_blank', rel: 'noopener' }) : document.createTextNode(u.source);
+    p.append(link); box.append(p);
+  }
+}
+let pin, asking;
+map.on('click', e => {
+  if (!$('results').hidden){ $('results').hidden = true; return }
+  asking?.abort(); const job = asking = new AbortController(), ll = e.latlng.wrap();
+  pin?.remove(); pin = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#8a3b12', fillOpacity: 1 }).addTo(map);
+  const body = $('body'); body.replaceChildren(el('h2', "What's here"));
+  const at = ll.lat.toFixed(5) + ',' + ll.lng.toFixed(5);
+  const parts = [
+    ['Surficial', s => unitAt('surficial', ll, s), 'USGS shows no separate surficial deposit here. Bedrock is at or near the surface.'],
+    ['Bedrock', s => unitAt('bedrock', ll, s), 'USGS shows no separate bedrock unit here, only the deposits on top.'],
+    ['Most detailed map in Macrostrat', s => macroAt(ll, s), 'Nothing mapped here.']
+  ];
+  for (const [title, run, none] of parts){
+    const box = el('div'); box.append(el('p', 'Loading…')); body.append(el('h3', title), box);
+    run(job.signal).then(u => card(box, u, none), err => { if (err.name !== 'AbortError') box.replaceChildren(el('p', "Couldn't load this. Tap the map to try again.")) });
+  }
+  const links = el('div', null, 'links');
+  for (const [t, h] of [['Open in Google Maps', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(at)],
+                        ['Find detailed USGS maps', `https://ngmdb.usgs.gov/mapview/?center=${ll.lng.toFixed(4)},${ll.lat.toFixed(4)}&zoom=12`]])
+    links.append(Object.assign(el('a', t), { href: h, target: '_blank', rel: 'noopener' }));
+  body.append(links); $('settings').hidden = true; $('info').hidden = false; $('info').scrollTop = 0;
+});
+
+/* ---------- go ---------- */
+const savedKey = store.get('gkey');
+if (savedKey){ $('key').value = savedKey; useGoogle(savedKey).catch(() => { useOSM(); say("Google map didn't load, so this is OpenStreetMap.") }) }
+else useOSM();
+refresh(); locate();
+}
+</script>
+</body>
+</html>
