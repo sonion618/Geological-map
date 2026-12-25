@@ -32,8 +32,9 @@ button{cursor:pointer;touch-action:manipulation}
 .fab{width:50px;height:50px;border-radius:50%;border:0;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center}
 .fab.on{color:#1a73e8}
 #bar{background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:10px}
-#power{width:100%;height:50px;border-radius:12px;border:0;background:#eceff1;font-weight:650;display:flex;align-items:center;justify-content:center;gap:10px}
-#power[aria-pressed=true]{background:var(--on);color:#fff}
+#switches{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#switches button{height:50px;padding:0 4px;border-radius:12px;border:0;background:#eceff1;font-weight:650;font-size:15px}
+#switches button[aria-pressed=true]{background:var(--on);color:#fff}
 #modes{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#eceff1;border-radius:12px;padding:4px;margin-top:10px}
 #modes button{border:0;background:none;height:42px;border-radius:9px;font-size:15px}
 #modes button[aria-pressed=true]{background:#fff;font-weight:650;box-shadow:0 1px 3px #0003}
@@ -52,7 +53,14 @@ button{cursor:pointer;touch-action:manipulation}
 #key{width:100%;height:46px;border:1px solid #aab3b9;border-radius:10px;padding:0 12px;margin:8px 0}
 #glogo{position:absolute;z-index:3;left:12px;bottom:calc(4px + var(--b));font:500 15px/18px Roboto,Arial,sans-serif;color:#3c4043;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
 .leaflet-control-attribution{font-size:10px;max-width:72vw;padding-bottom:var(--b)!important}
-.geo-pane.mul{mix-blend-mode:multiply}
+.shade-pane,.geo-pane.mul{mix-blend-mode:multiply}
+.area{border-top:1px solid var(--line);padding:12px 0}
+.area b{display:block}.area .btn{margin:6px 6px 0 0}
+.btn.go{background:var(--on);border-color:var(--on);color:#fff;font-weight:650}
+.btn:disabled{opacity:.45}
+#prog{width:100%;height:12px;accent-color:var(--on)}
+.check{display:flex;gap:12px;align-items:center;min-height:48px}.check input{width:24px;height:24px;flex:none;accent-color:var(--on)}
+.field{width:100%;height:46px;border:1px solid #aab3b9;border-radius:10px;padding:0 12px;margin:8px 0;font-size:16px}
 .me{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 5px #0007}
 @media(max-height:560px){#fabs{flex-direction:row;justify-content:flex-end}}
 </style>
@@ -68,11 +76,12 @@ button{cursor:pointer;touch-action:manipulation}
 
 <div id="dock">
   <div id="fabs">
+    <button class="fab" id="dl" aria-label="Save this area for offline use"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg></button>
     <button class="fab" id="gear" aria-label="Map settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
     <button class="fab" id="loc" aria-label="Go to my location"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M12 1.5v4m0 13v4M1.5 12h4m13 0h4"/></svg></button>
   </div>
   <div id="bar">
-    <button id="power" aria-pressed="false"></button>
+    <div id="switches"><button id="power" aria-pressed="false"></button><button id="topo" aria-pressed="false"></button></div>
     <div id="opts">
       <div id="modes" role="group" aria-label="Geologic map type">
         <button data-m="surficial">Surficial</button><button data-m="bedrock">Bedrock</button><button data-m="detail">Detailed mix</button>
@@ -84,6 +93,18 @@ button{cursor:pointer;touch-action:manipulation}
 <div id="glogo" aria-label="Google Maps" hidden>Google Maps</div>
 
 <section class="sheet" id="info" aria-label="Geology at this spot" hidden><button class="x" aria-label="Close">×</button><div id="body"></div></section>
+<section class="sheet" id="offline" aria-label="Offline maps" hidden>
+  <button class="x" aria-label="Close">×</button>
+  <h2>Offline maps</h2>
+  <p id="installtip" hidden><b>Open this app from its home screen icon first.</b> Areas saved in the browser may not show up in the home screen app.</p>
+  <p>Saves the area now on your screen: surficial and bedrock geology, rock descriptions, and a USGS street map.</p>
+  <input class="field" id="aname" type="text" placeholder="Name this area" aria-label="Name this area" autocomplete="off" maxlength="40">
+  <button class="btn go" id="save">Save this area</button>
+  <p id="plan" class="src"></p>
+  <div id="working" hidden><progress id="prog" max="1" value="0"></progress><p id="progtext" role="status"></p><button class="btn" id="stop">Stop</button></div>
+  <label class="check"><input type="checkbox" id="only">Use saved maps only (for weak signal)</label>
+  <div id="areas"></div>
+</section>
 <section class="sheet" id="settings" aria-label="Map settings" hidden>
   <button class="x" aria-label="Close">×</button>
   <h2>Street map</h2>
@@ -91,6 +112,8 @@ button{cursor:pointer;touch-action:manipulation}
   <p>To use Google's own roads, town names and labels, paste a Google Maps Platform key that has the Map Tiles API turned on. The key is saved only in this browser and is sent only to Google.</p>
   <input id="key" type="text" placeholder="Google API key" aria-label="Google API key" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="links" style="margin-top:4px"><button class="btn" id="savekey">Use Google map</button><button class="btn" id="dropkey">Use OpenStreetMap</button></div>
+  <h3>About the topography</h3>
+  <p>Contour lines are labeled in feet. The spacing between lines changes as you zoom and from place to place.</p>
   <h3>About the geology</h3>
   <p><b>Surficial</b> and <b>Bedrock</b> come from the USGS Cooperative National Geologic Map. Where USGS shows only one type, the app fills in the other and marks it with diagonal lines.</p>
   <p><b>Detailed mix</b> is Macrostrat, which shows the most detailed map it holds for each area. That can be bedrock or surficial.</p>
@@ -118,10 +141,22 @@ const USGS = {
 const other = k => k === 'surficial' ? 'bedrock' : 'surficial';
 const FAULTS = 1, MIN_USGS_ZOOM = 9;
 
+async function timed(url, signal, ms = 20000){
+  const ctl = new AbortController(), stop = () => ctl.abort();
+  if (signal?.aborted) ctl.abort();
+  signal?.addEventListener('abort', stop);
+  let late = false; const t = setTimeout(() => { late = true; ctl.abort() }, ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    const body = await r.arrayBuffer();               // read it all inside the time limit
+    return { ok: r.ok, status: r.status, body, json: async () => JSON.parse(new TextDecoder().decode(body)) };
+  } catch (e) { if (late) throw new Error('Timed out'); throw e }
+  finally { clearTimeout(t); signal?.removeEventListener('abort', stop) }
+}
 async function getJSON(url, signal, tries = 2){
   for (let i = 0; ; i++){
     try {
-      const r = await fetch(url, { signal });
+      const r = await timed(url, signal);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (j.error) throw new Error(j.error.message || 'Service error');
@@ -134,6 +169,33 @@ async function getJSON(url, signal, tries = 2){
 }
 const query = (base, layer, params, signal) =>
   getJSON(base + layer + '/query?' + new URLSearchParams({ f: 'geojson', outFields: '*', ...params }), signal);
+
+/* ---------- saved areas (IndexedDB) ---------- */
+let dbJob;
+const openDB = () => dbJob ||= new Promise((ok, no) => {
+  const q = indexedDB.open('geology-map', 1);
+  q.onupgradeneeded = () => { q.result.createObjectStore('data'); q.result.createObjectStore('areas', { keyPath: 'id' }) };
+  q.onsuccess = () => ok(q.result); q.onerror = () => { dbJob = null; no(q.error) };
+});
+async function tx(name, write, fn){
+  const d = await openDB();
+  return new Promise((ok, no) => {
+    const t = d.transaction(name, write ? 'readwrite' : 'readonly'), q = fn(t.objectStore(name));
+    t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error || q?.error);
+  });
+}
+const saved = {
+  get: k => tx('data', false, s => s.get(k)).catch(() => undefined),
+  has: async k => (await tx('data', false, s => s.count(k))) > 0,
+  put: (k, v) => tx('data', true, s => s.put(v, k)),
+  drop: ks => tx('data', true, s => { ks.forEach(k => s.delete(k)) }),
+  clear: () => tx('data', true, s => s.clear()),
+  areas: () => tx('areas', false, s => s.getAll()).catch(() => []),
+  putArea: a => tx('areas', true, s => s.put(a)),
+  dropArea: id => tx('areas', true, s => s.delete(id))
+};
+const offline = () => store.get('only', false) || !navigator.onLine;
+const notSaved = () => Object.assign(new Error('Not saved'), { name: 'NotSaved' });
 
 /* USGS colour number -> rgb */
 let colorJob;
@@ -153,23 +215,40 @@ function colors(){
 const SIZE = 512, cache = new Map();
 const lngAt = (px, w) => px / w * 360 - 180;
 const latAt = (py, w) => Math.atan(Math.sinh(Math.PI * (1 - 2 * py / w))) * 180 / Math.PI;
-async function tileFeatures(base, layer, c, fields, signal){
-  const id = [base, layer, c.z, c.x, c.y].join();
-  if (cache.has(id)){ const v = cache.get(id); cache.delete(id); cache.set(id, v); return v }
+const POLY_FIELDS = 'OBJECTID,MapUnit,Symbol,Source_MapUnit,MapSourceID', GEO_MIN = 9;
+const geoKey = (kind, layer, c) => ['g', kind, layer, c.z, c.x, c.y].join();
+function remember(id, v){ cache.delete(id); cache.set(id, v); if (cache.size > 160) cache.delete(cache.keys().next().value); return v }
+async function savedAbove(kind, layer, c){            // same place from a less zoomed-in saved tile
+  for (let { z, x, y } = c; z >= GEO_MIN; z--, x >>= 1, y >>= 1){
+    const id = geoKey(kind, layer, { z, x, y }), v = cache.get(id) || await saved.get(id);
+    if (v) return remember(id, v);
+  }
+}
+async function tileFeatures(kind, layer, c, signal){
+  const id = geoKey(kind, layer, c), have = cache.get(id) || await saved.get(id);
+  if (have) return remember(id, have);
+  if (!offline()){
+    try { return remember(id, await fetchFeatures(kind, layer, c, signal)) }
+    catch (e) { if (e.name === 'AbortError') throw e; const v = await savedAbove(kind, layer, c); if (v) return v; throw e }
+  }
+  const v = await savedAbove(kind, layer, c);
+  if (!v) throw notSaved();
+  return v;
+}
+async function fetchFeatures(kind, layer, c, signal){
   const w = 256 * 2 ** c.z, x = c.x * SIZE, y = c.y * SIZE;
   const params = {
     where: '1=1', geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, spatialRel: 'esriSpatialRelIntersects',
     geometry: [lngAt(x - 2, w), latAt(y + SIZE + 2, w), lngAt(x + SIZE + 2, w), latAt(y - 2, w)].map(n => n.toFixed(6)).join(),
-    outFields: fields, orderByFields: 'OBJECTID', geometryPrecision: 5, maxAllowableOffset: (180 / w).toFixed(7), resultRecordCount: 2000
+    outFields: layer === FAULTS ? 'OBJECTID,IsConcealed' : POLY_FIELDS,
+    orderByFields: 'OBJECTID', geometryPrecision: 5, maxAllowableOffset: (180 / w).toFixed(7), resultRecordCount: 2000
   };
   const out = [];
   for (let page = 0; page < 6; page++){
-    const j = await query(base, layer, { ...params, resultOffset: page * 2000 }, signal);
+    const j = await query(USGS[kind].url, layer, { ...params, resultOffset: page * 2000 }, signal);
     out.push(...j.features);
     if (!(j.exceededTransferLimit || j.properties?.exceededTransferLimit)) break;
   }
-  cache.set(id, out);
-  if (cache.size > 160) cache.delete(cache.keys().next().value);
   return out;
 }
 
@@ -206,13 +285,13 @@ const UsgsLayer = L.GridLayer.extend({
     return cv;
   },
   async draw(cv, c, dpr){
-    const main = USGS[this.kind], alt = USGS[other(this.kind)], sig = cv.job.signal, f = 'OBJECTID,MapUnit,Symbol';
+    const main = USGS[this.kind], alt = USGS[other(this.kind)], sig = cv.job.signal;
     const [pal, polys, faults] = await Promise.all([
-      colors(), tileFeatures(main.url, main.poly, c, f, sig),
-      tileFeatures(USGS.bedrock.url, FAULTS, c, 'OBJECTID,IsConcealed', sig).catch(e => { if (e.name === 'AbortError') throw e; return [] })
+      colors(), tileFeatures(this.kind, main.poly, c, sig),
+      tileFeatures('bedrock', FAULTS, c, sig).catch(e => { if (e.name === 'AbortError') throw e; return [] })
     ]);
     const isGap = p => main.gap(p.properties.MapUnit);
-    const fill = polys.some(isGap) ? await tileFeatures(alt.url, alt.poly, c, f, sig) : [];
+    const fill = polys.some(isGap) ? await tileFeatures(other(this.kind), alt.poly, c, sig) : [];
     const ctx = cv.getContext('2d'), w = 256 * 2 ** c.z, ox = c.x * SIZE, oy = c.y * SIZE;
     ctx.scale(dpr, dpr); ctx.lineJoin = 'round';
     const paint = (list, hatched) => {
@@ -234,12 +313,36 @@ const UsgsLayer = L.GridLayer.extend({
   }
 });
 
+/* USGS topo map: roads, towns, trails. Public domain, so it may be stored. */
+const TOPO = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/';
+const topoKey = c => ['t', c.z, c.x, c.y].join();
+const SavedStreet = L.GridLayer.extend({
+  options: { maxZoom: 19, attribution: 'Street map: USGS The National Map' },
+  createTile(c, done){
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+    (async () => {
+      for (let z = c.z, d = 0; z >= 4 && d < 8; z--, d++){
+        const n = 2 ** d, body = await saved.get(topoKey({ z, x: c.x >> d, y: c.y >> d }));
+        if (!body?.byteLength) continue;
+        const img = await createImageBitmap(new Blob([body])), part = img.width / n;
+        cv.getContext('2d').drawImage(img, (c.x % n) * part, (c.y % n) * part, part, part, 0, 0, 512, 512);
+        break;
+      }
+    })().then(() => done(null, cv), e => done(e, cv));
+    return cv;
+  }
+});
+
 /* ---------- map ---------- */
 const start = store.get('view', { c: [39.5, -98.5], z: 4 });
 const map = L.map('map', { zoomControl: false, minZoom: 3, maxZoom: 19 }).setView(start.c, start.z);
 map.attributionControl.setPrefix(false);
 map.createPane('geo').classList.add('geo-pane');
 map.getPane('geo').style.zIndex = 300;
+map.createPane('shade').classList.add('shade-pane');
+map.getPane('shade').style.zIndex = 310;
+map.createPane('contours').style.zIndex = 320;
+for (const n of ['shade', 'contours']) map.getPane(n).style.pointerEvents = 'none';
 map.createPane('labels').style.zIndex = 350;
 map.getPane('labels').style.pointerEvents = 'none';
 L.control.scale({ position: 'bottomleft' }).addTo(map).getContainer().style.display = 'none';
@@ -250,38 +353,72 @@ const layers = {
   detail: L.tileLayer('https://tiles.macrostrat.org/carto/{z}/{x}/{y}.png', { pane: 'geo', maxZoom: 20, maxNativeZoom: 14,
     attribution: 'Geology: <a href="https://macrostrat.org">Macrostrat</a> and its map sources (CC BY 4.0)' })
 };
+/* ---------- topography: hill shading plus contour lines (feet) ---------- */
+const MIN_CONTOUR_ZOOM = 10;
+const Contours = L.TileLayer.extend({
+  getTileUrl(c){
+    const R = 20037508.342789244, side = 2 * R * SIZE / (256 * 2 ** c.z), x = -R + c.x * side, y = R - c.y * side, k = devicePixelRatio > 1 ? 2 : 1;
+    return 'https://carto.nationalmap.gov/arcgis/rest/services/contours/MapServer/export?' + new URLSearchParams({
+      bbox: [x, y - side, x + side, y].map(n => n.toFixed(2)).join(), bboxSR: 3857, imageSR: 3857,
+      size: SIZE * k + ',' + SIZE * k, dpi: 96 * k, format: 'png32', transparent: true, f: 'image' });
+  }
+});
+const topoLayers = [
+  L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}',
+    { pane: 'shade', maxZoom: 20, maxNativeZoom: 16, attribution: 'Topography: USGS 3D Elevation Program' }),
+  new Contours('', { pane: 'contours', tileSize: SIZE, minZoom: MIN_CONTOUR_ZOOM, maxZoom: 20, maxNativeZoom: 17, updateWhenZooming: false, keepBuffer: 1 })
+];
+let topoOn = store.get('topo', false), topoBad = false;
+topoLayers[1].on('loading', () => { topoBad = false; note() }).on('tileerror', () => { topoBad = true; note() });
+
 let on = store.get('on', true), mode = store.get('mode', 'surficial'), opacity = store.get('op', 65), google = null;
 if (!layers[mode]) mode = 'surficial';
 
-let loading = false, failed = false;
+let loading = false, failed = false, missing = false;
 for (const l of Object.values(layers)){
-  l.on('loading', () => { loading = true; failed = false; note() });
+  l.on('loading', () => { loading = true; failed = missing = false; note() });
   l.on('load', () => { loading = false; note() });
-  l.on('tileerror', e => { if (e.error?.name !== 'AbortError'){ failed = true; note() } });
+  l.on('tileerror', e => { if (e.error?.name === 'NotSaved') missing = true; else if (e.error?.name !== 'AbortError') failed = true; note() });
   l.on('tileunload', e => e.tile.job?.abort());
 }
 let flash = '', flashTimer;
 function say(text, ms = 5000){ flash = text; clearTimeout(flashTimer); flashTimer = setTimeout(() => { flash = ''; note() }, ms); note() }
 function note(){
   const far = on && mode !== 'detail' && map.getZoom() < MIN_USGS_ZOOM;
-  const t = flash || (!on ? '' : failed && !loading ? "Some geology didn't load. Move the map to retry." :
-            far ? `Overview map. Zoom in to see ${mode} only.` : loading ? 'Loading geology…' : '');
+  const off = offline();
+  const t = flash || (!on ? (off ? 'Offline: using saved maps' : '') :
+            off && mode === 'detail' ? 'Detailed mix needs internet. Choose Surficial or Bedrock.' :
+            off && far ? 'Offline. Zoom in to see saved geology.' :
+            off && missing && !loading ? "Offline. Part of this view isn't saved." :
+            off && !loading && !failed ? 'Offline: using saved maps' : failed && !loading ? "Some geology didn't load. Move the map to retry." :
+            far ? `Overview map. Zoom in to see ${mode} only.` : loading ? 'Loading geology…' : '') || (topoBad ? "Some contour lines didn't load. Move the map to retry." : '');
   $('note').textContent = t; $('note').hidden = !t;
 }
 function refresh(){
-  const want = !on ? null : mode !== 'detail' && map.getZoom() < MIN_USGS_ZOOM ? layers.detail : layers[mode];
+  const off = offline(), low = mode !== 'detail' && map.getZoom() < MIN_USGS_ZOOM;
+  street(off);
+  for (const l of topoLayers) topoOn && !off ? l.addTo(map) : l.remove();
+  if (!topoOn || off) topoBad = false;
+  $('topo').setAttribute('aria-pressed', topoOn || off); $('topo').textContent = topoOn || off ? 'Topography is on' : 'Show topography';
+  store.set('topo', topoOn);
+  const want = !on || (off && (low || mode === 'detail')) ? null : mode !== 'detail' && map.getZoom() < MIN_USGS_ZOOM ? layers.detail : layers[mode];
   for (const l of Object.values(layers)) if (l !== want && map.hasLayer(l)) map.removeLayer(l);
-  if (want && !map.hasLayer(want)){ loading = failed = false; want.addTo(map) }
-  if (!want) loading = failed = false;
+  if (want && !map.hasLayer(want)){ loading = failed = missing = false; want.addTo(map) }
+  if (!want) loading = failed = missing = false;
   const pane = map.getPane('geo');
-  pane.style.opacity = opacity / 100; pane.classList.toggle('mul', !google);
-  if (google) on ? google.labels.addTo(map) : google.labels.remove();
+  pane.style.opacity = opacity / 100; pane.classList.toggle('mul', !google || off);
+  if (google) on && !off ? google.labels.addTo(map) : google.labels.remove();
   $('power').setAttribute('aria-pressed', on); $('power').textContent = on ? 'Geology is on' : 'Show geology';
   $('opts').hidden = !on; $('op').value = opacity;
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
   store.set('on', on); store.set('mode', mode); store.set('op', opacity);
   note();
 }
+$('topo').onclick = () => {
+  if (offline()) return say('Your saved street map has topography built in, so it stays on offline.');
+  topoOn = !topoOn; refresh();
+  if (topoOn && map.getZoom() < MIN_CONTOUR_ZOOM) say('Zoom in to see contour lines.');
+};
 $('power').onclick = () => { on = !on; refresh() };
 $('modes').onclick = e => { const m = e.target.dataset.m; if (m){ mode = m; refresh() } };
 $('op').oninput = e => { opacity = +e.target.value; map.getPane('geo').style.opacity = opacity / 100; store.set('op', opacity) };
@@ -291,6 +428,15 @@ map.on('moveend', () => { const c = map.getCenter(); store.set('view', { c: [c.l
 /* ---------- street map: OpenStreetMap, or Google with the user's own key ---------- */
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19,
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
+const savedStreet = new SavedStreet();
+function street(off){
+  const want = off ? savedStreet : google ? google.base : osm;
+  for (const l of [osm, savedStreet, google?.base]) if (l && l !== want) l.remove();
+  if (!map.hasLayer(want)) want.addTo(map);
+  if (off && google?.credit){ map.attributionControl.removeAttribution(google.credit); google.credit = '' }
+  $('glogo').hidden = !google || off;
+  $('basestate').textContent = 'Now showing: ' + (off ? 'your saved USGS map' : google ? 'Google Maps' : 'OpenStreetMap');
+}
 async function session(key, body){
   const r = await fetch('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(key), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -305,19 +451,19 @@ async function useGoogle(key){
     session(key, { mapType: 'satellite', layerTypes: ['layerRoadmap'], overlay: true })
   ]);
   const url = s => `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(s)}&key=${encodeURIComponent(key)}`;
-  useOSM(false);
+  dropGoogle();
   google = { key, road, credit: '', base: L.tileLayer(url(road), { maxZoom: 20 }), labels: L.tileLayer(url(label), { maxZoom: 20, pane: 'labels' }) };
-  osm.remove(); google.base.addTo(map); $('glogo').hidden = false;
-  $('basestate').textContent = 'Now showing: Google Maps';
   refresh(); googleCredit();
 }
-function useOSM(show = true){
-  if (google){ google.base.remove(); google.labels.remove(); if (google.credit) map.attributionControl.removeAttribution(google.credit); google = null }
-  $('glogo').hidden = true;
-  if (show){ osm.addTo(map); $('basestate').textContent = 'Now showing: OpenStreetMap'; refresh() }
+function dropGoogle(){
+  if (!google) return;
+  google.base.remove(); google.labels.remove();
+  if (google.credit) map.attributionControl.removeAttribution(google.credit);
+  google = null;
 }
+function useOSM(){ dropGoogle(); refresh() }
 async function googleCredit(){
-  const g = google; if (!g) return;
+  const g = google; if (!g || offline()) return;
   let text = 'Map data ©Google';
   try {
     const b = map.getBounds();
@@ -325,7 +471,7 @@ async function googleCredit(){
       north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() }));
     if (r.ok) text = (await r.json()).copyright || text;
   } catch {}
-  if (g !== google) return;
+  if (g !== google || offline()) return;
   const safe = el('i', text).innerHTML;
   if (g.credit) map.attributionControl.removeAttribution(g.credit);
   map.attributionControl.addAttribution(g.credit = safe);
@@ -334,10 +480,10 @@ $('savekey').onclick = async () => {
   const k = $('key').value.trim(); if (!k) return $('key').focus();
   $('basestate').textContent = 'Checking the key…';
   try { await useGoogle(k); store.set('gkey', k); $('settings').hidden = true }
-  catch (e) { if (!google && !map.hasLayer(osm)) useOSM(); $('basestate').textContent = "Google didn't accept that: " + e.message }
+  catch (e) { $('basestate').textContent = "Google didn't accept that: " + e.message }
 };
 $('dropkey').onclick = () => { store.set('gkey', null); $('key').value = ''; useOSM(); $('settings').hidden = true };
-$('gear').onclick = () => { $('info').hidden = true; $('settings').hidden = false };
+$('gear').onclick = () => { $('info').hidden = $('offline').hidden = true; $('settings').hidden = false };
 document.querySelectorAll('.x').forEach(b => b.onclick = () => { b.parentNode.hidden = true; pin?.remove() });
 
 /* ---------- my location ---------- */
@@ -367,7 +513,8 @@ $('loc').onclick = locate;
 $('search').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim(), box = $('results'); if (!q) return;
-  $('q').blur(); box.hidden = false; box.replaceChildren(el('p', 'Searching…'));
+  $('q').blur(); box.hidden = false;
+  if (offline()) return box.replaceChildren(el('p', 'Search needs internet.')); box.replaceChildren(el('p', 'Searching…'));
   try {
     const list = await getJSON('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q, format: 'jsonv2', countrycodes: 'us', limit: 5 }), undefined, 1);
     box.replaceChildren(...(list.length ? list.map(r => {
@@ -384,16 +531,39 @@ $('q').oninput = () => { if (!$('q').value) $('results').hidden = true };
 
 /* ---------- tap the map: what's here ---------- */
 const sql = s => "'" + String(s).replace(/'/g, "''") + "'";
+const lookKey = (kind, table, v) => ['n', kind, table, v].join();
+const LOOK = { units: ['MapUnit', 'Name,Age,Description'], srcUnits: ['Source_MapUnit', 'Name,Age,Description'], src: ['DataSources_ID', 'Source,URL'] };
+async function look(kind, table, v, signal){
+  if (!v) return {};
+  const have = await saved.get(lookKey(kind, table, v));
+  if (have || offline()) return have || {};
+  const [f, out] = LOOK[table];
+  return (await query(USGS[kind].url, USGS[kind][table], { where: f + '=' + sql(v), outFields: out }, signal)).features[0]?.properties || {};
+}
+function inside(geom, lng, lat){
+  let hit = false;
+  for (const ring of geom?.type === 'MultiPolygon' ? geom.coordinates.flat() : geom?.coordinates || [])
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++){
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if (yi > lat !== yj > lat && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) hit = !hit;
+    }
+  return hit;
+}
+async function savedHit(kind, ll){
+  const z = 13, [x, y] = tileAt(ll.lat, ll.lng, z, SIZE), list = await savedAbove(kind, USGS[kind].poly, { z, x, y });
+  if (!list) throw notSaved();
+  return list.find(f => inside(f.geometry, ll.lng, ll.lat))?.properties;
+}
 async function unitAt(kind, ll, signal){
   const s = USGS[kind];
-  const hit = (await query(s.url, s.poly, { geometry: ll.lng.toFixed(6) + ',' + ll.lat.toFixed(6), geometryType: 'esriGeometryPoint', inSR: 4326,
+  const ask = async () => (await query(s.url, s.poly, { geometry: ll.lng.toFixed(6) + ',' + ll.lat.toFixed(6), geometryType: 'esriGeometryPoint', inSR: 4326,
     spatialRel: 'esriSpatialRelIntersects', returnGeometry: false, outFields: 'MapUnit,Symbol,Source_MapUnit,MapSourceID' }, signal)).features[0]?.properties;
+  const hit = offline() ? await savedHit(kind, ll)
+            : await ask().catch(e => { if (e.name === 'AbortError') throw e; return savedHit(kind, ll) });
   if (!hit || s.gap(hit.MapUnit)) return null;
-  const [pal, nat, loc, src] = await Promise.all([ colors(),
-    query(s.url, s.units, { where: 'MapUnit=' + sql(hit.MapUnit), outFields: 'Name,Age,Description' }, signal),
-    hit.Source_MapUnit ? query(s.url, s.srcUnits, { where: 'Source_MapUnit=' + sql(hit.Source_MapUnit), outFields: 'Name,Age,Description' }, signal) : { features: [] },
-    hit.MapSourceID ? query(s.url, s.src, { where: 'DataSources_ID=' + sql(hit.MapSourceID), outFields: 'Source,URL' }, signal) : { features: [] } ]);
-  const n = nat.features[0]?.properties || {}, l = loc.features[0]?.properties || {}, r = src.features[0]?.properties || {};
+  const extra = p => p.catch(e => { if (e.name === 'AbortError') throw e; return {} });
+  const [pal, n, l, r] = await Promise.all([ colors(), extra(look(kind, 'units', hit.MapUnit, signal)),
+    extra(look(kind, 'srcUnits', hit.Source_MapUnit, signal)), extra(look(kind, 'src', hit.MapSourceID, signal)) ]);
   return { name: l.Name || n.Name || hit.MapUnit, age: l.Age || n.Age, text: l.Description || n.Description, color: pal[hit.Symbol], source: r.Source, url: r.URL };
 }
 async function macroAt(ll, signal){
@@ -421,28 +591,164 @@ map.on('click', e => {
   asking?.abort(); const job = asking = new AbortController(), ll = e.latlng.wrap();
   pin?.remove(); pin = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#8a3b12', fillOpacity: 1 }).addTo(map);
   const body = $('body'); body.replaceChildren(el('h2', "What's here"));
+  if (!offline()){
+    const up = el('p', 'Elevation: loading…'); body.append(up);
+    getJSON('https://epqs.nationalmap.gov/v1/json?' + new URLSearchParams({ x: ll.lng.toFixed(6), y: ll.lat.toFixed(6), wkid: 4326, units: 'Feet', includeDate: false }), job.signal)
+      .then(j => { const ft = parseFloat(j.value); if (!(ft > -1500)) throw 0; up.textContent = `Elevation: ${Math.round(ft).toLocaleString('en-US')} ft (${Math.round(ft * .3048).toLocaleString('en-US')} m)` })
+      .catch(() => { up.textContent = 'Elevation: not available' });
+  }
   const at = ll.lat.toFixed(5) + ',' + ll.lng.toFixed(5);
   const parts = [
     ['Surficial', s => unitAt('surficial', ll, s), 'USGS shows no separate surficial deposit here. Bedrock is at or near the surface.'],
     ['Bedrock', s => unitAt('bedrock', ll, s), 'USGS shows no separate bedrock unit here, only the deposits on top.'],
-    ['Most detailed map in Macrostrat', s => macroAt(ll, s), 'Nothing mapped here.']
   ];
+  if (!offline()) parts.push(['Most detailed map in Macrostrat', s => macroAt(ll, s), 'Nothing mapped here.']);
   for (const [title, run, none] of parts){
     const box = el('div'); box.append(el('p', 'Loading…')); body.append(el('h3', title), box);
-    run(job.signal).then(u => card(box, u, none), err => { if (err.name !== 'AbortError') box.replaceChildren(el('p', "Couldn't load this. Tap the map to try again.")) });
+    run(job.signal).then(u => card(box, u, none), err => { if (err.name !== 'AbortError') box.replaceChildren(el('p', err.name === 'NotSaved' ? "This spot isn't in your saved areas." : "Couldn't load this. Tap the map to try again.")) });
   }
   const links = el('div', null, 'links');
   for (const [t, h] of [['Open in Google Maps', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(at)],
                         ['Find detailed USGS maps', `https://ngmdb.usgs.gov/mapview/?center=${ll.lng.toFixed(4)},${ll.lat.toFixed(4)}&zoom=12`]])
     links.append(Object.assign(el('a', t), { href: h, target: '_blank', rel: 'noopener' }));
-  body.append(links); $('settings').hidden = true; $('info').hidden = false; $('info').scrollTop = 0;
+  body.append(links); $('settings').hidden = $('offline').hidden = true; $('info').hidden = false; $('info').scrollTop = 0;
 });
+
+/* ---------- saving an area ---------- */
+function tileAt(lat, lng, z, size){
+  const n = 256 * 2 ** z / size, q = Math.sin(lat * Math.PI / 180);
+  return [Math.floor((lng + 180) / 360 * n), Math.floor((.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * n)];
+}
+function tilesIn([s, w, n, e], z, size){
+  const [x0, y0] = tileAt(n, w, z, size), [x1, y1] = tileAt(s, e, z, size), out = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ z, x, y });
+  return out;
+}
+const MAX_GEO = 260, MAX_STREET = 1500;
+function planFor(b){
+  const geo = [9, 11, 13].flatMap(z => tilesIn(b, z, SIZE)), topo = [];
+  let deepest = 0;
+  for (let z = 4; z <= 15; z++){ const t = tilesIn(b, z, 256); if (topo.length + t.length > MAX_STREET) break; topo.push(...t); deepest = z }
+  const items = geo.flatMap(c => [['surficial', USGS.surficial.poly], ['bedrock', USGS.bedrock.poly], ['bedrock', FAULTS]]
+    .map(([kind, layer]) => ({ key: geoKey(kind, layer, c), kind, layer, c }))).concat(topo.map(c => ({ key: topoKey(c), c })));
+  return { items, geo, deepest };
+}
+const viewBox = () => { const b = map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()] };
+let busy = null;
+
+async function fetchItem(it, signal){
+  if (it.kind){ const v = await fetchFeatures(it.kind, it.layer, it.c, signal); return [v, JSON.stringify(v).length] }
+  for (let i = 0; ; i++){
+    try {
+      const r = await timed(TOPO + [it.c.z, it.c.y, it.c.x].join('/'), signal);
+      if (r.status === 404) return [new ArrayBuffer(0), 0];
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return [r.body, r.body.byteLength];
+    } catch (e) { if (e.name === 'AbortError' || i > 1) throw e; await new Promise(r => setTimeout(r, 800)) }
+  }
+}
+async function saveNames(geo, signal){                // unit names, descriptions and map credits for this area
+  for (const kind of ['surficial', 'bedrock']){
+    const want = { srcUnits: new Set(), src: new Set() };
+    for (const c of geo.filter(c => c.z === 13))
+      for (const { properties: p } of await saved.get(geoKey(kind, USGS[kind].poly, c)) || []){
+        if (p.Source_MapUnit) want.srcUnits.add(p.Source_MapUnit);
+        if (p.MapSourceID) want.src.add(p.MapSourceID);
+      }
+    const pull = async (table, where) => {
+      const [f, out] = LOOK[table];
+      const j = await query(USGS[kind].url, USGS[kind][table], { where, outFields: f + ',' + out }, signal);
+      for (const { properties: p } of j.features) if (p[f]) await saved.put(lookKey(kind, table, p[f]), p);
+    };
+    await pull('units', '1=1');
+    for (const table of ['srcUnits', 'src']){
+      const list = [...want[table]];
+      for (let i = 0; i < list.length; i += 25) await pull(table, `${LOOK[table][0]} IN (${list.slice(i, i + 25).map(sql).join()})`);
+    }
+  }
+}
+async function download(area){
+  if (busy) return;
+  const job = busy = new AbortController(), { items, geo } = planFor(area.box);
+  let next = 0, did = 0, bad = 0, lock, stopWhy = '';
+  $('working').hidden = false; $('save').disabled = true;
+  const show = () => { $('prog').value = did / items.length; $('progtext').textContent = `Saving ${area.name}: ${Math.floor(did / items.length * 100)}%. Keep the app open.` };
+  show();
+  try {
+    try { await navigator.storage?.persist?.() } catch {}
+    try { lock = await navigator.wakeLock?.request('screen') } catch {}
+    await saved.putArea(area); await colors(); listAreas();
+    await Promise.all(Array.from({ length: 5 }, async () => {
+      while (next < items.length && !job.signal.aborted){
+        const it = items[next++];
+        try {
+          if (!await saved.has(it.key)){ const [v, size] = await fetchItem(it, job.signal); await saved.put(it.key, v); area.size += size }
+        } catch (e) {
+          if (e.name === 'QuotaExceededError'){ stopWhy = 'Your phone is out of space for this app. Delete a saved area or save a smaller one.'; job.abort() }
+          else if (e.name !== 'AbortError' && ++bad > 25){ stopWhy = 'The connection dropped. Tap Finish saving to pick up where it stopped.'; job.abort() }
+        }
+        did++; if (!job.signal.aborted) show();
+      }
+    }));
+    if (!job.signal.aborted){ $('progtext').textContent = 'Saving rock descriptions…'; await saveNames(geo, job.signal); area.done = !bad }
+    if (bad && !stopWhy) stopWhy = `${bad} pieces didn't load. Tap Finish saving to get them.`;
+  } catch (e) { if (e.name !== 'AbortError') stopWhy = "Saving didn't finish. Tap Finish saving to try again." }
+  await saved.putArea(area).catch(() => { stopWhy = "This browser won't store maps. Private browsing can cause that." });
+  lock?.release?.().catch(() => {}); busy = null;
+  $('working').hidden = true;
+  await listAreas(); planText(stopWhy || (area.done ? `${area.name} is saved and works offline.` : 'Stopped. Tap Finish saving to continue.'));
+}
+function planText(msg){
+  const { geo, deepest } = planFor(viewBox()), far = map.getZoom() < GEO_MIN || geo.length > MAX_GEO, off = offline();
+  $('save').disabled = !!busy || far || off;
+  $('plan').textContent = msg || (off ? 'Connect to the internet to save a new area.' : far ? 'This area is too big. Close this, zoom in, and try again.' :
+    deepest >= 15 ? 'Includes local streets.' : deepest >= 14 ? 'Includes most local roads. Zoom in more for finer streets.' : 'Includes main roads. Zoom in more to save local streets too.');
+}
+async function listAreas(){
+  const list = await saved.areas(), box = $('areas');
+  box.replaceChildren(...(list.length ? [el('h3', 'Saved areas')] : []), ...list.map(a => {
+    const d = el('div', null, 'area'), b = (t, f) => { const x = el('button', t, 'btn'); x.onclick = () => f(x); x.disabled = !!busy; d.append(x) };
+    d.append(el('b', a.name), el('span', `${(a.size / 1e6).toFixed(1)} MB${a.done ? '' : ', not finished'}`, 'src'), el('br'));
+    b('Show', () => { follow = false; $('loc').classList.remove('on'); map.fitBounds([[a.box[0], a.box[1]], [a.box[2], a.box[3]]]); if (map.getZoom() < GEO_MIN) map.setZoom(GEO_MIN); $('offline').hidden = true });
+    if (!a.done) b('Finish saving', () => offline() ? planText() : download(a));
+    b('Delete', async x => {
+      if (x.textContent === 'Delete') return x.textContent = 'Tap again to delete';
+      await saved.dropArea(a.id);
+      const rest = await saved.areas(), keep = new Set(rest.flatMap(o => planFor(o.box).items.map(i => i.key)));
+      if (rest.length) await saved.drop(planFor(a.box).items.map(i => i.key).filter(k => !keep.has(k))); else await saved.clear();
+      cache.clear(); listAreas(); planText();
+    });
+    return d;
+  }));
+}
+$('dl').onclick = async () => {
+  $('info').hidden = $('settings').hidden = true; $('offline').hidden = false; $('offline').scrollTop = 0;
+  $('installtip').hidden = matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+  $('only').checked = store.get('only', false); planText(); listAreas();
+};
+$('save').onclick = async () => {
+  const n = (await saved.areas()).length + 1;
+  download({ id: Date.now(), name: $('aname').value.trim() || 'Area ' + n, box: viewBox(), size: 0, done: false }); $('aname').value = '';
+};
+$('stop').onclick = () => busy?.abort();
+map.on('moveend', () => { if (!$('offline').hidden && !busy) planText() });
+
+function netChange(){
+  const was = map.hasLayer(layers[mode]); refresh();
+  if (was && map.hasLayer(layers[mode])) layers[mode].redraw();
+  if (!$('offline').hidden) planText();
+  const k = store.get('gkey'); if (k && !google && !offline()) useGoogle(k).catch(() => {});
+  googleCredit();
+}
+$('only').onchange = e => { store.set('only', e.target.checked); netChange() };
+addEventListener('online', netChange); addEventListener('offline', netChange);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* ---------- go ---------- */
 const savedKey = store.get('gkey');
-if (savedKey){ $('key').value = savedKey; useGoogle(savedKey).catch(() => { useOSM(); say("Google map didn't load, so this is OpenStreetMap.") }) }
-else useOSM();
-refresh(); locate();
+refresh();
+if (savedKey){ $('key').value = savedKey; if (!offline()) useGoogle(savedKey).catch(() => { if (!offline()) say("Google map didn't load, so this is OpenStreetMap.") }) }
+locate();
 }
 </script>
 </body>
